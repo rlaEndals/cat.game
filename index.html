@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>랜덤 고양이 디펜스</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-100 h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-indigo-600 text-white p-3 shadow-md flex justify-between items-center z-10">
+        <h1 class="text-xl font-bold flex items-center gap-2">🏰 랜덤 고양이 디펜스</h1>
+        <div class="flex gap-4 text-sm md:text-base font-semibold">
+            <div class="bg-indigo-800 px-3 py-1 rounded-full">🌊 웨이브: <span id="wave-display">1</span></div>
+            <div class="bg-indigo-800 px-3 py-1 rounded-full">❤️ 생명: <span id="life-display">20</span></div>
+            <div class="bg-yellow-600 px-3 py-1 rounded-full">🐟 캔(돈): <span id="gold-display">100</span></div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col md:flex-row h-full overflow-hidden">
+        <div class="flex-1 bg-slate-200 relative flex justify-center items-center p-4">
+            <div class="relative">
+                <canvas id="gameCanvas" width="800" height="600" class="bg-white rounded-lg"></canvas>
+                <div id="game-overlay" class="absolute inset-0 bg-black/70 flex flex-col justify-center items-center text-white rounded-lg hidden">
+                    <h2 id="overlay-title" class="text-4xl font-bold mb-4">Game Over</h2>
+                    <p id="overlay-desc" class="mb-6 text-lg">웨이브 10 도달 실패!</p>
+                    <button id="start-btn" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-8 rounded-full transition transform hover:scale-105">게임 시작</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full md:w-80 bg-white border-l border-slate-300 flex flex-col h-1/3 md:h-full shadow-xl z-20">
+            <div class="p-4 border-b border-slate-200 bg-slate-50">
+                <h3 class="font-bold text-gray-700 mb-2">🏪 고양이 상점 (1회 50캔)</h3>
+                <button id="gacha-btn" class="w-full bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold py-3 rounded-lg shadow hover:opacity-90 transition active:scale-95 flex justify-center items-center gap-2">
+                    <span>🎲 고양이 뽑기!</span>
+                </button>
+                <div class="mt-2 text-xs text-gray-500 text-center">1성(40%) ~ 7성(0.1%)</div>
+            </div>
+
+            <div class="flex-1 flex flex-col p-4 overflow-hidden">
+                <h3 class="font-bold text-gray-700 mb-2 flex justify-between">
+                    <span>🎒 보유 고양이</span>
+                    <span class="text-xs text-gray-500 font-normal self-end">클릭 후 맵에 배치하세요</span>
+                </h3>
+                <div id="inventory-list" class="flex-1 overflow-y-auto grid grid-cols-4 gap-2 content-start pr-1"></div>
+            </div>
+
+            <div class="p-4 bg-slate-100 border-t border-slate-300 h-32">
+                <div id="unit-info" class="hidden h-full flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span id="info-name" class="font-bold text-lg"></span>
+                            <span id="info-rarity" class="text-xs px-2 py-0.5 rounded bg-gray-200"></span>
+                        </div>
+                        <div class="text-xs text-gray-600 space-y-1">
+                            <p>⚔️ 공격력: <span id="info-dmg"></span></p>
+                            <p>🏹 사거리: <span id="info-range"></span></p>
+                            <p>⚡ 공속: <span id="info-speed"></span></p>
+                        </div>
+                    </div>
+                </div>
+                <div id="unit-placeholder" class="h-full flex justify-center items-center text-gray-400 text-sm">
+                    고양이를 선택하거나<br>배치된 고양이를 클릭하세요
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="gacha-modal" class="fixed inset-0 bg-black/80 hidden z-50 flex justify-center items-center">
+        <div class="bg-white p-8 rounded-2xl text-center shadow-2xl transform transition-all scale-100 max-w-sm w-full mx-4">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">🎉 고양이 획득!</h2>
+            <div id="gacha-result-icon" class="text-8xl mb-4 gacha-anim">🐱</div>
+            <h3 id="gacha-result-name" class="text-xl font-bold text-indigo-600 mb-2"></h3>
+            <p id="gacha-result-desc" class="text-gray-500 mb-6 text-sm"></p>
+            <button id="modal-close-btn" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-bold hover:bg-indigo-700">확인</button>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>랜덤 고양이 디펜스</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; user-select: none; }
+        canvas { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); cursor: crosshair; }
+        .gacha-anim { animation: bounce 0.5s infinite; }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        /* 스크롤바 스타일링 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="bg-slate-100 h-screen flex flex-col overflow-hidden">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-indigo-600 text-white p-3 shadow-md flex justify-between items-center z-10">
+        <h1 class="text-xl font-bold flex items-center gap-2">
+            🏰 랜덤 고양이 디펜스
+        </h1>
+        <div class="flex gap-4 text-sm md:text-base font-semibold">
+            <div class="bg-indigo-800 px-3 py-1 rounded-full">🌊 웨이브: <span id="wave-display">1</span></div>
+            <div class="bg-indigo-800 px-3 py-1 rounded-full">❤️ 생명: <span id="life-display">20</span></div>
+            <div class="bg-yellow-600 px-3 py-1 rounded-full">🐟 캔(돈): <span id="gold-display">100</span></div>
+        </div>
+    </header>
+
+    <!-- 메인 게임 영역 -->
+    <main class="flex-1 flex flex-col md:flex-row h-full overflow-hidden">
+        
+        <!-- 왼쪽: 캔버스 (게임 화면) -->
+        <div class="flex-1 bg-slate-200 relative flex justify-center items-center p-4">
+            <div class="relative">
+                <canvas id="gameCanvas" width="800" height="600" class="bg-white rounded-lg"></canvas>
+                <!-- 게임 오버/시작 오버레이 -->
+                <div id="game-overlay" class="absolute inset-0 bg-black/70 flex flex-col justify-center items-center text-white rounded-lg hidden">
+                    <h2 id="overlay-title" class="text-4xl font-bold mb-4">Game Over</h2>
+                    <p id="overlay-desc" class="mb-6 text-lg">웨이브 10 도달 실패!</p>
+                    <button id="start-btn" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-8 rounded-full transition transform hover:scale-105">
+                        게임 시작
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽: UI 패널 (상점 & 인벤토리) -->
+        <div class="w-full md:w-80 bg-white border-l border-slate-300 flex flex-col h-1/3 md:h-full shadow-xl z-20">
+            
+            <!-- 상점 영역 -->
+            <div class="p-4 border-b border-slate-200 bg-slate-50">
+                <h3 class="font-bold text-gray-700 mb-2">🏪 고양이 상점 (1회 50캔)</h3>
+                <button id="gacha-btn" class="w-full bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold py-3 rounded-lg shadow hover:opacity-90 transition active:scale-95 flex justify-center items-center gap-2">
+                    <span>🎲 고양이 뽑기!</span>
+                </button>
+                <div class="mt-2 text-xs text-gray-500 text-center">
+                    1성(40%), 2성(30%), 3성(15%), 4성(10%), 5성(4%), 6성(0.9%), 7성(0.1%)
+                </div>
+            </div>
+
+            <!-- 인벤토리 영역 -->
+            <div class="flex-1 flex flex-col p-4 overflow-hidden">
+                <h3 class="font-bold text-gray-700 mb-2 flex justify-between">
+                    <span>🎒 보유 고양이</span>
+                    <span class="text-xs text-gray-500 font-normal self-end">클릭 후 맵에 배치하세요</span>
+                </h3>
+                <div id="inventory-list" class="flex-1 overflow-y-auto grid grid-cols-4 gap-2 content-start pr-1">
+                    <!-- 자바스크립트로 아이템이 여기에 추가됨 -->
+                </div>
+            </div>
+
+            <!-- 선택된 유닛 정보 -->
+            <div class="p-4 bg-slate-100 border-t border-slate-300 h-32">
+                <div id="unit-info" class="hidden h-full flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span id="info-name" class="font-bold text-lg">고양이 이름</span>
+                            <span id="info-rarity" class="text-xs px-2 py-0.5 rounded bg-gray-200">Rare</span>
+                        </div>
+                        <div class="text-xs text-gray-600 space-y-1">
+                            <p>⚔️ 공격력: <span id="info-dmg">0</span></p>
+                            <p>🏹 사거리: <span id="info-range">0</span></p>
+                            <p>⚡ 공속: <span id="info-speed">0</span></p>
+                        </div>
+                    </div>
+                </div>
+                <div id="unit-placeholder" class="h-full flex justify-center items-center text-gray-400 text-sm">
+                    고양이를 선택하거나<br>배치된 고양이를 클릭하세요
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 뽑기 결과 모달 -->
+    <div id="gacha-modal" class="fixed inset-0 bg-black/80 hidden z-50 flex justify-center items-center">
+        <div class="bg-white p-8 rounded-2xl text-center shadow-2xl transform transition-all scale-100 max-w-sm w-full mx-4">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">🎉 고양이 획득!</h2>
+            <div id="gacha-result-icon" class="text-8xl mb-4 gacha-anim">🐱</div>
+            <h3 id="gacha-result-name" class="text-xl font-bold text-indigo-600 mb-2">1성 냥이</h3>
+            <p id="gacha-result-desc" class="text-gray-500 mb-6 text-sm">기본적인 능력을 가진 고양이입니다.</p>
+            <button onclick="closeGachaModal()" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-bold hover:bg-indigo-700">확인</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * 게임 설정 및 데이터
+ */
+const CANVAS_WIDTH = 800;
+const CANVAS_HEIGHT = 600;
+const TILE_SIZE = 40;
+const FPS = 60;
+
+// 고양이 데이터 (1성 ~ 7성)
+const CAT_TYPES = [
+    { star: 1, name: "아기 냥이", icon: "🐱", color: "#9ca3af", damage: 10, range: 100, cooldown: 60, desc: "평범한 아기 고양이" },
+    { star: 2, name: "길냥이", icon: "😼", color: "#60a5fa", damage: 25, range: 120, cooldown: 55, desc: "생존 본능이 강한 길고양이" },
+    { star: 3, name: "뚱냥이", icon: "😽", color: "#4ade80", damage: 50, range: 130, cooldown: 50, desc: "밥을 많이 먹어 묵직한 한방" },
+    { star: 4, name: "닌자 냥이", icon: "😻", color: "#a855f7", damage: 100, range: 150, cooldown: 40, desc: "사랑에 빠진 빠른 고양이" },
+    { star: 5, name: "마법 냥이", icon: "🧙", color: "#f43f5e", damage: 250, range: 180, cooldown: 35, desc: "마법을 부리는 신비한 고양이" },
+    { star: 6, name: "로봇 냥이", icon: "🤖", color: "#facc15", damage: 600, range: 220, cooldown: 25, desc: "미래 기술로 무장한 고양이" },
+    { star: 7, name: "킹 냥이", icon: "🦁", color: "#ea580c", damage: 2000, range: 300, cooldown: 15, desc: "백수의 왕, 최강의 고양이" }
+];
+
+// 확률 설정 (누적 확률 아님, 가중치 개념)
+// 1성: 40%, 2성: 30%, 3성: 15%, 4성: 10%, 5성: 4%, 6성: 0.9%, 7성: 0.1%
+const GACHA_PROBABILITY = [400, 300, 150, 100, 40, 9, 1]; 
+
+// 맵 경로 (Grid 좌표)
+const PATH_POINTS = [
+    {x: 0, y: 2}, {x: 5, y: 2}, {x: 5, y: 8}, {x: 2, y: 8}, {x: 2, y: 12}, 
+    {x: 10, y: 12}, {x: 10, y: 4}, {x: 15, y: 4}, {x: 15, y: 10}, {x: 19, y: 10}
+];
+
+/**
+ * 게임 상태 관리
+ */
+const gameState = {
+    money: 100, // 시작 금액
+    lives: 20,
+    wave: 1,
+    isRunning: false,
+    gameOver: false,
+    inventory: [], // 보유 중인 고양이 리스트
+    towers: [], // 배치된 고양이 리스트
+    enemies: [],
+    projectiles: [],
+    frame: 0,
+    selectedInventoryIndex: -1, // 배치하려고 선택한 인벤토리 아이템
+    spawnTimer: 0,
+    enemiesToSpawn: 0,
+    enemiesSpawned: 0
+};
+
+// 캔버스 및 컨텍스트
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+/**
+ * 클래스 정의
+ */
+
+// 몬스터 클래스
+class Enemy {
+    constructor(wave) {
+        // 웨이브에 따라 체력과 속도 증가
+        this.hpMax = 20 * Math.pow(1.3, wave - 1); 
+        this.hp = this.hpMax;
+        this.speed = 1.5 + (wave * 0.05);
+        this.radius = 12;
+        this.reward = 5 + Math.floor(wave / 2); // 처치 보상
+        
+        // 경로 이동 관련
+        this.pathIndex = 0;
+        this.targetPoint = PATH_POINTS[1];
+        
+        // 시작 위치 (Grid -> Pixel)
+        const start = PATH_POINTS[0];
+        this.x = start.x * TILE_SIZE + TILE_SIZE/2;
+        this.y = start.y * TILE_SIZE + TILE_SIZE/2;
+        
+        this.dead = false;
+        this.frozen = false; // 나중에 CC기 추가 가능성을 위해
+    }
+
+    update() {
+        if (this.dead) return;
+
+        // 목표 지점 방향 벡터 계산
+        const tx = this.targetPoint.x * TILE_SIZE + TILE_SIZE/2;
+        const ty = this.targetPoint.y * TILE_SIZE + TILE_SIZE/2;
+        const dx = tx - this.x;
+        const dy = ty - this.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        // 목표 도달 시 다음 경로 설정
+        if (dist < this.speed) {
+            this.pathIndex++;
+            if (this.pathIndex >= PATH_POINTS.length - 1) {
+                this.reachEnd();
+                return;
+            }
+            this.targetPoint = PATH_POINTS[this.pathIndex + 1];
+        } else {
+            // 이동
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed;
+        }
+    }
+
+    draw() {
+        if (this.dead) return;
+        
+        // 몬스터 본체 (귀여운 슬라임 모양)
+        ctx.fillStyle = `hsl(${ (gameState.wave * 20) % 360 }, 70%, 50%)`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 눈
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(this.x - 4, this.y - 2, 3, 0, Math.PI * 2);
+        ctx.arc(this.x + 4, this.y - 2, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "black";
+        ctx.beginPath();
+        ctx.arc(this.x - 4, this.y - 2, 1, 0, Math.PI * 2);
+        ctx.arc(this.x + 4, this.y - 2, 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 체력바
+        const hpPercent = this.hp / this.hpMax;
+        ctx.fillStyle = "red";
+        ctx.fillRect(this.x - 10, this.y - 20, 20, 4);
+        ctx.fillStyle = "#00ff00";
+        ctx.fillRect(this.x - 10, this.y - 20, 20 * hpPercent, 4);
+    }
+
+    takeDamage(amount) {
+        this.hp -= amount;
+        if (this.hp <= 0) {
+            this.hp = 0;
+            this.dead = true;
+            gameState.money += this.reward;
+            updateUI();
+        }
+    }
+
+    reachEnd() {
+        this.dead = true;
+        gameState.lives--;
+        updateUI();
+        if (gameState.lives <= 0) {
+            endGame();
+        }
+    }
+}
+
+// 타워(고양이) 클래스
+class Tower {
+    constructor(type, gridX, gridY) {
+        this.type = type; // CAT_TYPES 객체
+        this.gridX = gridX;
+        this.gridY = gridY;
+        this.x = gridX * TILE_SIZE + TILE_SIZE/2;
+        this.y = gridY * TILE_SIZE + TILE_SIZE/2;
+        this.cooldownTimer = 0;
+        this.angle = 0;
+    }
+
+    update() {
+        if (this.cooldownTimer > 0) this.cooldownTimer--;
+
+        // 사거리 내 적 찾기
+        if (this.cooldownTimer <= 0) {
+            const target = this.findTarget();
+            if (target) {
+                this.shoot(target);
+                this.cooldownTimer = this.type.cooldown;
+            }
+        }
+    }
+
+    findTarget() {
+        // 가장 앞에 있는 적을 우선 타격 (pathIndex가 높은 적)
+        // 거리가 사거리 안이어야 함
+        let bestTarget = null;
+        let maxProgress = -1;
+
+        for (const enemy of gameState.enemies) {
+            if (enemy.dead) continue;
+            
+            const dx = enemy.x - this.x;
+            const dy = enemy.y - this.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist <= this.type.range) {
+                // 더 멀리 간 적 우선 (단순화: pathIndex가 크거나, 같은 pathIndex면 타겟까지 거리가 짧은 쪽)
+                const progress = enemy.pathIndex * 1000 + (1000 - Math.sqrt((enemy.targetPoint.x*TILE_SIZE - enemy.x)**2 + (enemy.targetPoint.y*TILE_SIZE - enemy.y)**2));
+                
+                if (progress > maxProgress) {
+                    maxProgress = progress;
+                    bestTarget = enemy;
+                }
+            }
+        }
+        return bestTarget;
+    }
+
+    shoot(target) {
+        // 투사체 생성
+        gameState.projectiles.push(new Projectile(this.x, this.y, target, this.type.damage, this.type.color));
+        // 고양이가 적을 바라보게
+        this.angle = Math.atan2(target.y - this.y, target.x - this.x);
+    }
+
+    draw() {
+        // 사거리 표시 (마우스 오버 혹은 배치 모드일 때만 그리면 좋겠지만 지금은 단순화)
+        // ctx.beginPath();
+        // ctx.arc(this.x, this.y, this.type.range, 0, Math.PI * 2);
+        // ctx.strokeStyle = "rgba(0,0,0,0.1)";
+        // ctx.stroke();
+
+        // 고양이 그리기 (텍스트 이모지 활용)
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        // ctx.rotate(this.angle); // 이모지는 회전하면 이상할 수 있어서 생략하거나 조정
+        
+        // 배경 원 (등급 색상)
+        ctx.fillStyle = this.type.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // 아이콘
+        ctx.font = "24px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(this.type.icon, 0, 2);
+        
+        // 별 개수 (텍스트로 작게)
+        ctx.fillStyle = "white";
+        ctx.font = "10px Arial";
+        ctx.strokeStyle = "black";
+        ctx.lineWidth = 2;
+        ctx.strokeText("★".repeat(this.type.star), 0, -20);
+        ctx.fillText("★".repeat(this.type.star), 0, -20);
+
+        ctx.restore();
+    }
+}
+
+// 투사체 클래스
+class Projectile {
+    constructor(x, y, target, damage, color) {
+        this.x = x;
+        this.y = y;
+        this.target = target;
+        this.damage = damage;
+        this.color = color;
+        this.speed = 10;
+        this.hit = false;
+    }
+
+    update() {
+        if (this.hit) return;
+        if (this.target.dead) {
+            this.hit = true; // 타겟이 이미 죽었으면 사라짐
+            return;
+        }
+
+        const dx = this.target.x - this.x;
+        const dy = this.target.y - this.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < this.speed) {
+            this.target.takeDamage(this.damage);
+            this.hit = true;
+            
+            // 타격 이펙트 (간단히)
+            ctx.fillStyle = "white";
+            ctx.beginPath();
+            ctx.arc(this.target.x, this.target.y, 10, 0, Math.PI*2);
+            ctx.fill();
+        } else {
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed;
+        }
+    }
+
+    draw() {
+        if (this.hit) return;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+/**
+ * 게임 루프 및 로직
+ */
+
+function init() {
+    // 이벤트 리스너
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('gacha-btn').addEventListener('click', performGacha);
+    canvas.addEventListener('click', handleCanvasClick);
+    canvas.addEventListener('mousemove', handleCanvasHover);
+
+    // 초기 화면
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    drawMap();
+    
+    document.getElementById('game-overlay').classList.remove('hidden');
+    document.getElementById('overlay-title').innerText = "고양이 디펜스";
+    document.getElementById('overlay-desc').innerText = "고양이를 뽑아 몬스터를 막으세요!";
+    document.getElementById('start-btn').innerText = "게임 시작";
+}
+
+function startGame() {
+    gameState.money = 150; // 초기 자금 좀 넉넉히
+    gameState.lives = 20;
+    gameState.wave = 1;
+    gameState.isRunning = true;
+    gameState.gameOver = false;
+    gameState.inventory = [];
+    gameState.towers = [];
+    gameState.enemies = [];
+    gameState.projectiles = [];
+    gameState.enemiesToSpawn = 10; // 첫 웨이브 10마리
+    gameState.enemiesSpawned = 0;
+    gameState.spawnTimer = 0;
+    
+    document.getElementById('game-overlay').classList.add('hidden');
+    
+    // 초기 인벤토리 UI 갱신
+    updateInventoryUI();
+    updateUI();
+
+    gameLoop();
+}
+
+function gameLoop() {
+    if (!gameState.isRunning) return;
+
+    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    // 업데이트
+    updateWaveLogic();
+    
+    // 몬스터 업데이트
+    gameState.enemies.forEach(e => e.update());
+    gameState.enemies = gameState.enemies.filter(e => !e.dead); // 죽은 적 제거
+
+    // 타워 업데이트
+    gameState.towers.forEach(t => t.update());
+
+    // 투사체 업데이트
+    gameState.projectiles.forEach(p => p.update());
+    gameState.projectiles = gameState.projectiles.filter(p => !p.hit);
+
+    // 그리기
+    drawMap();
+    drawPath();
+    
+    gameState.towers.forEach(t => t.draw());
+    gameState.enemies.forEach(e => e.draw());
+    gameState.projectiles.forEach(p => p.draw());
+
+    drawPlacementPreview();
+
+    gameState.frame++;
+    requestAnimationFrame(gameLoop);
+}
+
+function updateWaveLogic() {
+    if (gameState.gameOver) return;
+
+    // 몬스터 스폰
+    if (gameState.enemiesSpawned < gameState.enemiesToSpawn) {
+        gameState.spawnTimer++;
+        // 웨이브가 오를수록 스폰 간격이 짧아짐 (최소 20프레임)
+        let spawnInterval = Math.max(20, 60 - gameState.wave * 2);
+        
+        if (gameState.spawnTimer > spawnInterval) {
+            gameState.enemies.push(new Enemy(gameState.wave));
+            gameState.enemiesSpawned++;
+            gameState.spawnTimer = 0;
+        }
+    } else if (gameState.enemies.length === 0) {
+        // 모든 적 처치 시 다음 웨이브
+        startNextWave();
+    }
+}
+
+function startNextWave() {
+    gameState.wave++;
+    // 웨이브 클리어 보너스
+    gameState.money += 50 + (gameState.wave * 10);
+    
+    gameState.enemiesToSpawn = 10 + Math.floor(gameState.wave * 1.5);
+    gameState.enemiesSpawned = 0;
+    gameState.spawnTimer = 0;
+    
+    updateUI();
+    
+    // 웨이브 알림 (간단히 콘솔 혹은 화면 표시)
+    showToast(`🌊 웨이브 ${gameState.wave} 시작!`);
+}
+
+function endGame() {
+    gameState.isRunning = false;
+    gameState.gameOver = true;
+    document.getElementById('overlay-title').innerText = "Game Over";
+    document.getElementById('overlay-desc').innerText = `${gameState.wave} 웨이브까지 도달했습니다.`;
+    document.getElementById('start-btn').innerText = "다시 하기";
+    document.getElementById('game-overlay').classList.remove('hidden');
+}
+
+/**
+ * 그리기 헬퍼 함수
+ */
+function drawMap() {
+    // 격자 그리기
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= CANVAS_WIDTH; x += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, CANVAS_HEIGHT); ctx.stroke();
+    }
+    for (let y = 0; y <= CANVAS_HEIGHT; y += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CANVAS_WIDTH, y); ctx.stroke();
+    }
+}
+
+function drawPath() {
+    // 경로 그리기 (땅바닥)
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = TILE_SIZE * 0.8;
+    ctx.strokeStyle = "#cbd5e1"; // 길 색상
+    
+    ctx.beginPath();
+    const start = PATH_POINTS[0];
+    ctx.moveTo(start.x * TILE_SIZE + TILE_SIZE/2, start.y * TILE_SIZE + TILE_SIZE/2);
+    
+    for (let i = 1; i < PATH_POINTS.length; i++) {
+        const p = PATH_POINTS[i];
+        ctx.lineTo(p.x * TILE_SIZE + TILE_SIZE/2, p.y * TILE_SIZE + TILE_SIZE/2);
+    }
+    ctx.stroke();
+
+    // 시작점과 끝점 표시
+    ctx.font = "20px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "black";
+    ctx.fillText("Start", start.x * TILE_SIZE + TILE_SIZE/2, start.y * TILE_SIZE + TILE_SIZE/2);
+    const end = PATH_POINTS[PATH_POINTS.length-1];
+    ctx.fillText("End", end.x * TILE_SIZE + TILE_SIZE/2, end.y * TILE_SIZE + TILE_SIZE/2);
+}
+
+let mouseX = 0;
+let mouseY = 0;
+
+function handleCanvasHover(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    
+    mouseX = (e.clientX - rect.left) * scaleX;
+    mouseY = (e.clientY - rect.top) * scaleY;
+}
+
+function drawPlacementPreview() {
+    if (gameState.selectedInventoryIndex === -1) return;
+
+    const gridX = Math.floor(mouseX / TILE_SIZE);
+    const gridY = Math.floor(mouseY / TILE_SIZE);
+
+    // 맵 범위 체크
+    if (gridX < 0 || gridX >= CANVAS_WIDTH / TILE_SIZE || gridY < 0 || gridY >= CANVAS_HEIGHT / TILE_SIZE) return;
+
+    const x = gridX * TILE_SIZE + TILE_SIZE/2;
+    const y = gridY * TILE_SIZE + TILE_SIZE/2;
+
+    const cat = gameState.inventory[gameState.selectedInventoryIndex];
+    
+    // 설치 가능 여부 확인
+    const isValid = isValidPlacement(gridX, gridY);
+
+    // 사거리 표시
+    ctx.beginPath();
+    ctx.arc(x, y, cat.range, 0, Math.PI * 2);
+    ctx.fillStyle = isValid ? "rgba(0, 255, 0, 0.2)" : "rgba(255, 0, 0, 0.2)";
+    ctx.fill();
+    ctx.strokeStyle = isValid ? "green" : "red";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 아이콘 미리보기
+    ctx.globalAlpha = 0.5;
+    ctx.font = "24px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(cat.icon, x, y);
+    ctx.globalAlpha = 1.0;
+}
+
+/**
+ * 게임 플레이 로직
+ */
+function isValidPlacement(gx, gy) {
+    // 1. 이미 타워가 있는가?
+    if (gameState.towers.some(t => t.gridX === gx && t.gridY === gy)) return false;
+
+    // 2. 경로 위인가? (간단한 충돌 체크: 점과 선분 사이 거리)
+    // 경로 선분의 굵기를 고려해야 함. TILE_SIZE 박스 내에 경로 선분이 지나가는지 확인.
+    // 여기서는 간단하게 경로 포인트 자체와, 경로 선분 위에 있는지 체크
+    
+    // 더 정밀한 충돌체크: 해당 타일이 경로 선분과 겹치는지 확인
+    const tileRect = { left: gx * TILE_SIZE, top: gy * TILE_SIZE, right: (gx+1) * TILE_SIZE, bottom: (gy+1) * TILE_SIZE };
+    
+    for (let i = 0; i < PATH_POINTS.length - 1; i++) {
+        const p1 = PATH_POINTS[i];
+        const p2 = PATH_POINTS[i+1];
+        
+        // 수평 구간
+        if (p1.y === p2.y) {
+            const minX = Math.min(p1.x, p2.x);
+            const maxX = Math.max(p1.x, p2.x);
+            if (gy === p1.y && gx >= minX && gx <= maxX) return false;
+        }
+        // 수직 구간
+        else if (p1.x === p2.x) {
+            const minY = Math.min(p1.y, p2.y);
+            const maxY = Math.max(p1.y, p2.y);
+            if (gx === p1.x && gy >= minY && gy <= maxY) return false;
+        }
+    }
+
+    return true;
+}
+
+function handleCanvasClick() {
+    if (gameState.selectedInventoryIndex === -1) return;
+
+    const gridX = Math.floor(mouseX / TILE_SIZE);
+    const gridY = Math.floor(mouseY / TILE_SIZE);
+
+    if (isValidPlacement(gridX, gridY)) {
+        // 타워 배치
+        const cat = gameState.inventory[gameState.selectedInventoryIndex];
+        gameState.towers.push(new Tower(cat, gridX, gridY));
+        
+        // 인벤토리에서 제거
+        gameState.inventory.splice(gameState.selectedInventoryIndex, 1);
+        gameState.selectedInventoryIndex = -1;
+        
+        updateInventoryUI();
+        showUnitInfo(null); // 정보창 초기화
+    } else {
+        showToast("🚫 여기에 배치할 수 없습니다!");
+    }
+}
+
+/**
+ * 가챠 및 UI 시스템
+ */
+function performGacha() {
+    const cost = 50;
+    if (gameState.money < cost) {
+        showToast("돈이 부족합니다! 캔을 더 모으세요.");
+        return;
+    }
+
+    gameState.money -= cost;
+    updateUI();
+
+    // 확률 로직
+    const totalWeight = GACHA_PROBABILITY.reduce((a, b) => a + b, 0);
+    let random = Math.floor(Math.random() * totalWeight);
+    
+    let selectedCat = null;
+    for (let i = 0; i < CAT_TYPES.length; i++) {
+        random -= GACHA_PROBABILITY[i];
+        if (random < 0) {
+            selectedCat = CAT_TYPES[i];
+            break;
+        }
+    }
+
+    // 결과 모달 표시
+    const modal = document.getElementById('gacha-modal');
+    const icon = document.getElementById('gacha-result-icon');
+    const name = document.getElementById('gacha-result-name');
+    const desc = document.getElementById('gacha-result-desc');
+
+    icon.innerText = selectedCat.icon;
+    name.innerText = `${selectedCat.star}성 ${selectedCat.name}`;
+    name.style.color = selectedCat.color === '#fff' ? '#000' : selectedCat.color; // 흰색이면 잘 안보이니
+    desc.innerText = selectedCat.desc;
+    
+    modal.classList.remove('hidden');
+
+    // 인벤토리 추가
+    gameState.inventory.push(selectedCat);
+    updateInventoryUI();
+}
+
+function closeGachaModal() {
+    document.getElementById('gacha-modal').classList.add('hidden');
+}
+
+function updateInventoryUI() {
+    const list = document.getElementById('inventory-list');
+    list.innerHTML = "";
+
+    gameState.inventory.forEach((cat, index) => {
+        const item = document.createElement('div');
+        item.className = `aspect-square bg-white border-2 border-slate-200 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-indigo-500 transition relative ${gameState.selectedInventoryIndex === index ? 'ring-2 ring-indigo-500 bg-indigo-50' : ''}`;
+        
+        item.innerHTML = `
+            <div class="text-2xl">${cat.icon}</div>
+            <div class="text-[10px] font-bold text-gray-500">★${cat.star}</div>
+        `;
+        
+        item.onclick = () => {
+            gameState.selectedInventoryIndex = index;
+            updateInventoryUI(); // 선택 효과 갱신
+            showUnitInfo(cat);
+        };
+
+        list.appendChild(item);
+    });
+}
+
+function showUnitInfo(cat) {
+    const infoDiv = document.getElementById('unit-info');
+    const placeholder = document.getElementById('unit-placeholder');
+
+    if (cat) {
+        infoDiv.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+
+        document.getElementById('info-name').innerText = cat.name;
+        document.getElementById('info-rarity').innerText = `★${cat.star} Grade`;
+        document.getElementById('info-dmg').innerText = cat.damage;
+        document.getElementById('info-range').innerText = cat.range;
+        document.getElementById('info-speed').innerText = (60 / cat.cooldown).toFixed(1) + "/s";
+    } else {
+        infoDiv.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+    }
+}
+
+function updateUI() {
+    document.getElementById('wave-display').innerText = gameState.wave;
+    document.getElementById('life-display').innerText = gameState.lives;
+    document.getElementById('gold-display').innerText = gameState.money;
+}
+
+function showToast(msg) {
+    // 간단한 토스트 메시지 생성
+    const toast = document.createElement('div');
+    toast.className = "fixed top-20 left-1/2 transform -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-full text-sm font-bold animate-pulse z-50";
+    toast.innerText = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2000);
+}
+
+// 게임 초기화 실행
+init();
+
+</script>
+</body>
+</html>
