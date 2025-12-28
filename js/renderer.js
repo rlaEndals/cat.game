@@ -3,7 +3,6 @@ import { ctx } from './canvas.js';
 import { gameState } from './state.js';
 
 export function drawMap() {
-    // 격자
     ctx.strokeStyle = "#e2e8f0";
     ctx.lineWidth = 1;
     for (let x = 0; x <= CANVAS_WIDTH; x += TILE_SIZE) {
@@ -60,10 +59,16 @@ export function drawPlacementPreview(mouseX, mouseY, isValid) {
     ctx.lineWidth = 1;
     ctx.stroke();
 
+    // [변경] 반투명 이미지 그리기
     ctx.globalAlpha = 0.5;
-    ctx.font = "24px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(cat.icon, x, y);
+    if (cat.imgObject) {
+        ctx.drawImage(cat.imgObject, x - 16, y - 16, 32, 32);
+    } else {
+        ctx.font = "24px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "black";
+        ctx.fillText(cat.name.charAt(0), x, y);
+    }
     ctx.globalAlpha = 1.0;
 }

@@ -37,7 +37,6 @@ export default class Tower {
             const dist = Math.sqrt(dx*dx + dy*dy);
 
             if (dist <= this.type.range) {
-                // 단순화된 진행도 계산
                 const progress = enemy.pathIndex * 1000 + (1000 - Math.sqrt((enemy.targetPoint.x*TILE_SIZE - enemy.x)**2 + (enemy.targetPoint.y*TILE_SIZE - enemy.y)**2));
                 
                 if (progress > maxProgress) {
@@ -57,16 +56,25 @@ export default class Tower {
         ctx.save();
         ctx.translate(this.x, this.y);
         
+        // 배경 원 (등급 색상)
         ctx.fillStyle = this.type.color;
         ctx.beginPath();
         ctx.arc(0, 0, 18, 0, Math.PI * 2);
         ctx.fill();
         
-        ctx.font = "24px Arial";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(this.type.icon, 0, 2);
+        // [변경] 이미지가 있으면 이미지 그리기, 없으면 텍스트(안전장치)
+        if (this.type.imgObject) {
+            // 이미지를 중앙에 그림 (32x32 크기)
+            ctx.drawImage(this.type.imgObject, -16, -16, 32, 32);
+        } else {
+            ctx.font = "24px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "white";
+            ctx.fillText(this.type.name.charAt(0), 0, 2);
+        }
         
+        // 별 그리기
         ctx.fillStyle = "white";
         ctx.font = "10px Arial";
         ctx.strokeStyle = "black";
